@@ -1,0 +1,50 @@
+{
+  "routes": [
+    {
+      "label": "杭州→玉林",
+      "from": "HGH",
+      "to": "YLX",
+      "tag": "直飞 · 每周二/四/六",
+      "sources": ["tongcheng", "ctrip"],
+      "single_flight": true,
+      "surcharge": 190,
+      "enabled": true
+    },
+    {
+      "label": "杭州→南宁（备选，另加动车）",
+      "from": "HGH",
+      "to": "NNG",
+      "tag": "备选 · 每日有班",
+      "sources": ["tongcheng", "ctrip"],
+      "surcharge": 190,
+      "connect_cost": 100,
+      "connect_note": "南宁东→玉林动车约1.5-2小时",
+      "enabled": true
+    },
+    {
+      "label": "玉林→杭州（返程，开学用）",
+      "from": "YLX",
+      "to": "HGH",
+      "surcharge": 190,
+      "enabled": false
+    }
+  ],
+  "query": {
+    "end_date": "2027-03-27"
+  },
+  "monitor_window": {
+    "begin": "2027-01-23",
+    "end": "2027-01-31"
+  },
+  "rules": {
+    "below_price": 1000,
+    "drop_pct": 0.10,
+    "lookback_days": 60
+  },
+  "push": {
+    "wecom_webhook_env": "WECOM_WEBHOOK",
+    "pushplus_env": "PUSHPLUS_TOKEN"
+  },
+  "push_daily": false,
+  "db_path": "data/prices.db"
+}

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fa">
+<title>机票监控</title>
+<style>
+:root{
+  --ink:#1f2733; --sub:#6b7684; --line:#e6ebf2; --bg:#f4f6fa;
+  --green:#0e9f6e; --green-bg:#eafaf2; --amber:#b45309; --blue:#2f6bff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}
+body{padding-bottom:40px}
+header.top{position:sticky;top:0;z-index:10;background:rgba(244,246,250,.92);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+  padding:14px 16px calc(10px + env(safe-area-inset-top,0px)/3)}
+header.top .row{display:flex;align-items:baseline;gap:8px}
+header.top h1{font-size:19px;margin:0}
+header.top .sub{color:var(--sub);font-size:12px;margin-top:2px}
+header.top button{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:999px;padding:5px 12px;font-size:13px}
+header.top button:active{background:#eef2f7}
+main{max-width:560px;margin:0 auto;padding:12px 12px 0}
+section.route{margin-top:14px}
+.route-head{display:flex;align-items:center;gap:8px;padding:2px 4px 8px}
+.route-head h2{font-size:16px;margin:0}
+.pill{font-size:11px;color:#3154a5;background:#eef3ff;border:1px solid #dbe6ff;
+  border-radius:999px;padding:1px 8px;white-space:nowrap}
+.route-note{color:var(--sub);font-size:12px;padding:0 4px 8px}
+.day{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:10px;
+  overflow:hidden;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.day-head{display:flex;align-items:baseline;gap:8px;padding:10px 14px 8px}
+.day-head .d{font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.day-head .w{color:var(--sub);font-size:12px}
+.day-head .min{margin-left:auto;font-size:12px;color:var(--green);background:var(--green-bg);
+  border-radius:999px;padding:1px 8px;font-variant-numeric:tabular-nums}
+.offer{display:flex;align-items:center;gap:10px;padding:9px 14px;border-top:1px solid #f1f4f8}
+.offer.best{background:#f6fcf9}
+.offer .src{font-size:12px;color:#3154a5;background:#eef3ff;border-radius:6px;padding:1px 7px;
+  min-width:44px;text-align:center}
+.offer .ftime{flex:1;min-width:0;color:var(--sub);font-size:12.5px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.offer .fee{text-align:right}
+.offer .fee b{font-size:16px;font-variant-numeric:tabular-nums}
+.offer .fee small{display:block;color:var(--sub);font-size:10.5px;font-variant-numeric:tabular-nums}
+.offer .badge{font-size:11px;color:var(--green);background:var(--green-bg);border-radius:6px;
+  padding:1px 6px;white-space:nowrap}
+.offer .badge.tie{color:var(--sub);background:#f1f4f8}
+.offer .badge.plus{color:var(--amber);background:#fdf6ec}
+.alerts{background:#fff;border:1px solid var(--line);border-radius:14px;margin:14px 0 0;padding:12px 14px}
+.alerts h3{font-size:14px;margin:0 0 8px}
+.alerts .a{font-size:12.5px;color:var(--sub);padding:4px 0;border-top:1px dashed #f0f3f7}
+.alerts .a:first-of-type{border-top:0}
+.alerts .a b{color:var(--ink);font-weight:600}
+.empty{color:var(--sub);text-align:center;padding:40px 0;font-size:14px}
+footer{color:var(--sub);font-size:11.5px;text-align:center;margin-top:20px;line-height:1.8}
+footer a{color:var(--sub)}
+.error{color:#b91c1c;font-size:13px;text-align:center;padding:20px 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row"><h1>机票监控</h1><button id="refresh">刷新</button></div>
+  <div class="sub" id="sub">加载中…</div>
+</header>
+<main id="app"><div class="empty">加载中…</div></main>
+<footer id="foot">数据每 3 小时自动更新 · 仅自用，价格以实际下单为准</footer>
+
+<script>
+window.__INLINE_DATA__ = null;
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function fmtTime(s){return s ? esc(s) : '—';}
+
+function render(data){
+  const app = document.getElementById('app');
+  const sub = document.getElementById('sub');
+  if(!data || !data.routes || !data.routes.length){
+    app.innerHTML = '<div class="empty">暂无数据，等下一次抓取</div>';
+    sub.textContent = '暂无数据';
+    return;
+  }
+  const ts = (data.generated_at || '').replace('T', ' ').slice(5, 16);
+  sub.textContent = `更新 ${ts} · 窗口 ${data.window.begin.slice(5)} ~ ${data.window.end.slice(5)} · 阈值 ¥${data.below_price}`;
+
+  let html = '';
+  for(const route of data.routes){
+    html += `<section class="route">
+      <div class="route-head"><h2>${esc(route.label)}</h2><span class="pill">${esc(route.tag)}</span></div>`;
+    if(route.note){ html += `<div class="route-note">${esc(route.note)}（+¥${route.connect_cost} 动车）</div>`; }
+    if(!route.days.length){
+      html += '<div class="empty">窗口内没有可用航班</div></section>';
+      continue;
+    }
+    for(const day of route.days){
+      html += `<div class="day">
+        <div class="day-head">
+          <span class="d">${esc(day.date.slice(5))}</span><span class="w">${esc(day.week)}</span>
+          <span class="min">最低 ¥${day.min}</span>
+        </div>`;
+      for(const o of day.offers){
+        const cls = o.best ? ' best' : '';
+        let badge;
+        if(o.best && day.min_sources.length > 1) badge = '<span class="badge tie">持平</span>';
+        else if(o.best) badge = '<span class="badge">最低</span>';
+        else badge = `<span class="badge plus">+¥${o.diff}</span>`;
+        const ft = (o.dep || o.arr)
+          ? `${esc(o.flightno)}${esc(o.star)} ${esc(o.dep)}→${esc(o.arr)}`
+          : '航班时刻以平台为准';
+        html += `<div class="offer${cls}">
+          <span class="src">${esc(o.name)}</span>
+          <span class="ftime">${ft}</span>
+          <span class="fee"><b>¥${o.price}</b><small>含税约 ¥${o.total}</small></span>
+          ${badge}
+        </div>`;
+      }
+      html += '</div>';
+    }
+    html += '</section>';
+  }
+
+  if(data.alerts && data.alerts.length){
+    html += '<div class="alerts"><h3>最近提醒</h3>';
+    for(const a of data.alerts.slice(0, 8)){
+      const price = a.kind === 'gone' ? '' : `¥${a.price}，`;
+      html += `<div class="a">${esc((a.ts||'').slice(5,16))} · <b>${esc(a.date)}</b> ${price}${esc(a.desc)}</div>`;
+    }
+    html += '</div>';
+  }
+  app.innerHTML = html;
+
+  const notes = [];
+  if(data.routes.some(r => r.single_flight)) notes.push('带 * 的航班时刻取自同程（该航线每日一班）');
+  if(notes.length) document.getElementById('foot').textContent += ' · ' + notes.join('；');
+}
+
+async function load(){
+  if(window.__INLINE_DATA__){ render(window.__INLINE_DATA__); return; }
+  try{
+    const r = await fetch('./data.json?v=' + Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    render(await r.json());
+  }catch(e){
+    document.getElementById('app').innerHTML = '<div class="error">加载失败：' + esc(e.message) + '<br>请确认 data.json 已生成</div>';
+    document.getElementById('sub').textContent = '加载失败';
+  }
+}
+
+document.getElementById('refresh').addEventListener('click', () => { document.getElementById('app').innerHTML = '<div class="empty">刷新中…</div>'; load(); });
+load();
+</script>
+</body>
+</html>
